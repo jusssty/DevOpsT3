@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "infra/**"
+      - "observability/**"
       - ".github/workflows/infra-cd.yml"
 
   push:
@@ -11,6 +12,7 @@ on:
       - main
     paths:
       - "infra/**"
+      - "observability/**"
       - ".github/workflows/infra-cd.yml"
 
   workflow_dispatch:
@@ -278,3 +280,36 @@ jobs:
         shell: bash
         run: |
           rm -f "${RUNNER_TEMP}/deploy_key"
+
+  notify-webhook:
+    name: Notify monitoring webhook
+    needs:
+      - deploy-staging
+      - deploy-production
+
+    if: >-
+      always() &&
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main'
+
+    runs-on:
+      - self-hosted
+      - macOS
+      - ARM64
+      - infra
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Send deployment status to webhook
+        env:
+          WEBHOOK_URL: ${{ vars.CI_WEBHOOK_URL || 'http://192.168.20.153:8085/ci' }}
+          WEBHOOK_TOKEN: ${{ secrets.CI_WEBHOOK_TOKEN }}
+          DEPLOY_STATUS: ${{ (needs.deploy-staging.result == 'success' && needs.deploy-production.result == 'success') && 'success' || 'failure' }}
+          DEPLOY_STAGING: ${{ needs.deploy-staging.result }}
+          DEPLOY_PRODUCTION: ${{ needs.deploy-production.result }}
+        run: |
+          python3 observability/webhook/notify.py "$DEPLOY_STATUS" \
+            "staging=$DEPLOY_STAGING production=$DEPLOY_PRODUCTION"

@@ -1,0 +1,76 @@
+groups:
+  - name: auctionhub-availability
+    rules:
+      - alert: AuctionHubHealthcheckFailed
+        expr: probe_success{job="auctionhub-health"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "AuctionHub healthcheck недоступен"
+          description: "Проверка /health не проходит 2 минуты. Проверьте app и PostgreSQL."
+
+      - alert: AuctionHubSlowResponse
+        expr: probe_duration_seconds{job="auctionhub-health"} > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AuctionHub отвечает медленно"
+          description: "Время ответа /health превышает 2 секунды 5 минут."
+
+  - name: host-hardware
+    rules:
+      - alert: HostDown
+        expr: up{job="node"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Узел {{ $labels.instance }} недоступен"
+          description: "Prometheus не может собирать метрики node-exporter с узла {{ $labels.instance }} более 1 минуты."
+
+      - alert: HostHighCpuUsage
+        expr: (100 - (avg by (instance) (rate(node_cpu_seconds_total{job="node",mode="idle"}[5m])) * 100)) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокая загрузка CPU на {{ $labels.instance }}"
+          description: "Средняя загрузка CPU выше 85% в течение 5 минут."
+
+      - alert: HostMemoryPressure
+        expr: (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}) > 0.90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Использование RAM хоста {{ $labels.instance }} выше 90%"
+          description: "Проверьте процессы и контейнеры на узле."
+
+      - alert: HostDiskSpaceLow
+        expr: (1 - node_filesystem_avail_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{job="node",mountpoint="/",fstype!~"tmpfs|overlay"}) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Мало места на диске / узла {{ $labels.instance }}"
+          description: "Занято более 85% корневой файловой системы."
+
+      - alert: HostNetworkErrors
+        expr: sum by (instance) (rate(node_network_receive_errs_total{job="node",device!~"lo|veth.*|docker.*|br-.*"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Сетевые ошибки на {{ $labels.instance }}"
+          description: "На интерфейсах узла растёт число ошибок приёма пакетов."
+
+      - alert: MonitoringTargetDown
+        expr: up{job=~"prometheus|cadvisor"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Цель мониторинга {{ $labels.job }} недоступна"
+          description: "Prometheus не может опрашивать {{ $labels.instance }} (job {{ $labels.job }})."

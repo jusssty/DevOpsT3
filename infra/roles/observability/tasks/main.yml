@@ -1,0 +1,68 @@
+---
+- name: Deploy observability stack on application node
+  when: inventory_hostname in groups['app']
+  block:
+    - name: Create observability stack directory
+      ansible.builtin.file:
+        path: "{{ observability_stack_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Copy observability configuration
+      ansible.builtin.copy:
+        src: "{{ observability_repo_dir }}/{{ item }}"
+        dest: "{{ observability_stack_dir }}/"
+        owner: root
+        group: root
+        mode: preserve
+      loop:
+        - compose.observability.yaml
+        - prometheus
+        - alertmanager
+        - blackbox
+        - grafana
+        - webhook
+
+    - name: Render observability environment file
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ observability_stack_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Start observability stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ observability_stack_dir }}"
+        files:
+          - compose.observability.yaml
+        state: present
+
+- name: Deploy node-exporter on database node
+  when: inventory_hostname in groups['db']
+  block:
+    - name: Create node-exporter directory
+      ansible.builtin.file:
+        path: "{{ observability_node_exporter_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Copy node-exporter compose file
+      ansible.builtin.copy:
+        src: "{{ observability_repo_dir }}/node-exporter/compose.yaml"
+        dest: "{{ observability_node_exporter_dir }}/compose.yaml"
+        owner: root
+        group: root
+        mode: "0640"
+
+    - name: Start node-exporter
+      community.docker.docker_compose_v2:
+        project_src: "{{ observability_node_exporter_dir }}"
+        files:
+          - compose.yaml
+        state: present

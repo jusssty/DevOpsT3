@@ -22,6 +22,11 @@
 Окружения: `staging` (порты 8081/5433, ветка `main`) и `production` (порты 8080/5432, закреплённый тег).
 Оба разворачиваются на одних и тех же двух ВМ в разные каталоги `/opt/auctionhub-<env>` и разные compose-проекты.
 
+Наблюдаемость разворачивается ролью `observability` (тег `--tags observability`):
+центральный стек на `srvapp` (`/opt/auctionhub-observability`) и node-exporter на `srvbd`
+(`/opt/auctionhub-node-exporter`). Конфигурация лежит в `../observability`, порты и firewall —
+в `group_vars`; см. [observability/README.md](../observability/README.md).
+
 ## Запуск
 
 ```bash

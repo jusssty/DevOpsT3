@@ -1,0 +1,9 @@
+---
+# Каталоги на узлах (совпадают с ручным развёртыванием в observability/README.md).
+observability_repo_dir: "{{ playbook_dir }}/../observability"
+observability_stack_dir: /opt/auctionhub-observability
+observability_node_exporter_dir: /opt/auctionhub-node-exporter
+observability_grafana_user: admin
+observability_grafana_password: "{{ vault_grafana_password }}"
+observability_ci_webhook_token: "{{ vault_ci_webhook_token }}"
+observability_alert_webhook_url: ""

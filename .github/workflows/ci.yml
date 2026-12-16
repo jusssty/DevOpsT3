@@ -341,6 +341,31 @@ jobs:
           path: trivy-image-report.sarif
           if-no-files-found: warn
 
+  observability-config:
+    name: Validate observability configuration
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate observability config and Compose files
+        env:
+          GRAFANA_PASSWORD: ci-validation-only-password
+        run: bash observability/validate.sh
+
+      - name: Validate Prometheus and Alertmanager configuration
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.2.1 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.2.1 check rules /etc/prometheus/alerts.yml
+          docker run --rm --entrypoint amtool \
+            -v "$PWD/observability/alertmanager:/etc/alertmanager:ro" \
+            prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
+
   publish:
     name: Publish verified image to GHCR
     needs:
@@ -352,6 +377,7 @@ jobs:
       - container-check
       - image-build
       - image-scan
+      - observability-config
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
