@@ -51,8 +51,10 @@ bash observability/smoke-check.sh
 - У всех контейнеров `restart: unless-stopped`.
 - UFW-правила сохранены в системе.
 - Prometheus/Alertmanager/Grafana/node-exporter поднимаются как compose-проекты.
-- Ansible-роль записывает корректное UTC в RTC (`hwclock --systohc`), чтобы после
-  загрузки не было скачка часов и Prometheus не отбрасывал метрики.
+- Ansible-роль ставит таймзону `Europe/Moscow` и RTC в локальном времени
+  (`timedatectl set-local-rtc 1`, `hwclock --systohc`). VMware при холодном включении
+  пишет в RTC локальное время; при UTC система читала его как UTC и после загрузки
+  откатывала часы, из-за чего Prometheus отбрасывал метрики.
 
 Если нужно проверить вручную:
 
@@ -190,7 +192,7 @@ ANSIBLE_VAULT_PASSWORD_FILE=~/.vault/staging.pass \
 
 - на srvapp копирует `observability/` в `/opt/auctionhub-observability`, рендерит `.env` и поднимает compose;
 - на srvbd копирует `node-exporter/compose.yaml` в `/opt/auctionhub-node-exporter` и поднимает node-exporter;
-- ставит `util-linux-extra`, синхронизирует RTC;
+- ставит `util-linux-extra`, настраивает `Europe/Moscow` и локальный RTC;
 - firewall-правила заданы в `group_vars` (3000/9090/9093/8085 с LAN, 9100 на srvbd только с srvapp).
 
 ### Ручной fallback без Ansible
@@ -245,9 +247,10 @@ cd /Users/macbookpro/prog/polytech/actions-runner
 ssh azvyagintsev@192.168.20.153 'timedatectl'
 ssh azvyagintsev@192.168.20.154 'timedatectl'
 
-# 2. Если RTC отстаёт/уходит — записать корректное UTC
-ssh azvyagintsev@192.168.20.153 'sudo hwclock --systohc'
-ssh azvyagintsev@192.168.20.154 'sudo hwclock --systohc'
+# 2. Если RTC/часы уходят — включить локальное время и синхронизировать RTC
+for ip in 192.168.20.153 192.168.20.154; do
+  ssh azvyagintsev@$ip "sudo timedatectl set-timezone Europe/Moscow && sudo timedatectl set-local-rtc 1 && sudo hwclock --systohc"
+done
 
 # 3. Если Prometheus пишет "samples are too far into the future"
 #    и графики пустые — пересоздать TSDB (история метрик потеряется)

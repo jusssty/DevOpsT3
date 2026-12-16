@@ -7,3 +7,4 @@ observability_grafana_user: admin
 observability_grafana_password: "{{ vault_grafana_password }}"
 observability_ci_webhook_token: "{{ vault_ci_webhook_token }}"
 observability_alert_webhook_url: ""
+observability_timezone: Europe/Moscow

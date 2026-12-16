@@ -6,16 +6,33 @@
     update_cache: true
     cache_valid_time: 3600
 
+- name: Set VM timezone
+  community.general.timezone:
+    name: "{{ observability_timezone }}"
+
+- name: Read whether RTC is interpreted as local time
+  ansible.builtin.command:
+    cmd: timedatectl show -p LocalRTC --value
+  register: observability_local_rtc
+  changed_when: false
+
+# VMware Fusion при холодном включении записывает в RTC локальное время хоста.
+# При таймзоне UTC система читает его как UTC (+3 часа), затем NTP откатывает
+# часы назад, и Prometheus успевает записать future samples. Поэтому используем
+# Europe/Moscow и трактуем RTC как локальное время.
+- name: Configure RTC to local time
+  ansible.builtin.command:
+    cmd: timedatectl set-local-rtc 1
+  when: observability_local_rtc.stdout | trim != 'yes'
+  changed_when: true
+
 - name: Check whether system time is NTP synchronized
   ansible.builtin.command:
     cmd: timedatectl show -p NTPSynchronized --value
   register: observability_ntp_synchronized
   changed_when: false
 
-# RTC на ВМ может хранить локальное время при таймзоне UTC: после загрузки
-# часы сначала уходят на +3 часа, NTP откатывает их назад, и Prometheus
-# успевает записать будущие samples. Записываем корректное UTC в RTC.
-- name: Store synchronized UTC time in hardware clock
+- name: Store synchronized local time in hardware clock
   ansible.builtin.command:
     cmd: hwclock --systohc
   when: observability_ntp_synchronized.stdout | trim == 'yes'
