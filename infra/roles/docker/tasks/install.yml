@@ -1,0 +1,60 @@
+---
+- name: Set up dependencies from the official Docker repository
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+    state: present
+    update_cache: true
+
+- name: Create an APT key directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Determine the architecture of Debian packages
+  ansible.builtin.command: dpkg --print-architecture
+  register: inventory_docker_architecture
+  changed_when: false
+  check_mode: false
+
+- name: Install the Docker signing key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+    force: true
+
+- name: Add the official Docker APT repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: [deb]
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_distribution_release }}"
+    components: [stable]
+    architectures: "{{ inventory_docker_architecture.stdout }}"
+    signed_by: /etc/apt/keyrings/docker.asc
+    state: present
+    install_python_debian: false
+  register: inventory_docker_repository
+
+- name: Install Docker Engine, CLI, Buildx, and Compose from the official repository
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: "{{ inventory_docker_repository.changed }}"
+
+- name: Check the minimum Docker Compose version from the README
+  ansible.builtin.command: docker compose version --short
+  register: inventory_compose_version
+  changed_when: false
+  failed_when: >-
+    inventory_compose_version.rc != 0 or
+    (inventory_compose_version.stdout | regex_replace('^v', '')) is version('2.22.0', '<')
+  when: not ansible_check_mode

@@ -1,7 +1,6 @@
 ---
 # Главный playbook: подготовка чистой Ubuntu-машины и запуск сервисов.
 # Запуск:  ansible-playbook -i inventories/<env>/hosts.yml site.yml
-
 - name: Base configuration for all nodes
   hosts: all
   become: true
