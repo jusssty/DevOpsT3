@@ -63,6 +63,7 @@
         - blackbox
         - grafana
         - webhook
+      notify: Reload Prometheus configuration
 
     - name: Render observability environment file
       ansible.builtin.template:

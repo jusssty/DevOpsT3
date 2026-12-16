@@ -35,8 +35,7 @@ scrape_configs:
         labels:
           instance: srvapp
 
-  # staging приложения AuctionHub (порт 8081 на srvapp).
-  # Для production добавить цель http://192.168.20.153:8080/health.
+  # staging и production приложения AuctionHub на srvapp.
   - job_name: auctionhub-health
     metrics_path: /probe
     params:
@@ -45,6 +44,9 @@ scrape_configs:
       - targets: ["http://192.168.20.153:8081/health"]
         labels:
           instance: srvapp-staging
+      - targets: ["http://192.168.20.153:8080/health"]
+        labels:
+          instance: srvapp-production
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

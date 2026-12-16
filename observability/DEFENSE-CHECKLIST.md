@@ -4,7 +4,7 @@
 
 | Узел | IP | Что работает |
 |------|----|--------------|
-| srvapp / `auction-app` | `192.168.20.153` | приложение staging :8081, Prometheus :9090, Grafana :3000, Alertmanager :9093, webhook :8085, node-exporter, cAdvisor, blackbox |
+| srvapp / `auction-app` | `192.168.20.153` | приложение staging :8081 и production :8080, Prometheus :9090, Grafana :3000, Alertmanager :9093, webhook :8085, node-exporter, cAdvisor, blackbox |
 | srvbd / `auction-db` | `192.168.20.154` | PostgreSQL staging :5433, node-exporter :9100 (только с srvapp) |
 
 Исходники приложения не изменялись. Наблюдаемость хранится в репозитории:
@@ -42,7 +42,7 @@ cd /Users/macbookpro/prog/polytech/DevOpsT3
 bash observability/smoke-check.sh
 ```
 
-Ожидаемо: `Prometheus targets: 5/5 UP`, `alert rules: 8`, `Node targets: srvapp=1 srvbd=1`,
+Ожидаемо: `Prometheus targets: 6/6 UP`, `alert rules: 8`, `Node targets: srvapp=1 srvbd=1`,
 `Smoke check: PASS`.
 
 Почему оно само поднимается:
