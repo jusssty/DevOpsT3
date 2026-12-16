@@ -1,0 +1,142 @@
+name: auctionhub-observability
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=512MB
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "${OBS_BIND_IP:-192.168.20.153}:9090:9090"
+    networks: [monitoring]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - "${OBS_BIND_IP:-192.168.20.153}:9093:9093"
+    networks: [monitoring]
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.4.2
+    profiles: ["logs"]
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    networks: [monitoring]
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.6.1
+    profiles: ["logs"]
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    networks: [monitoring]
+    restart: unless-stopped
+
+  webhook-relay:
+    image: python:3.13-alpine
+    command: ["python", "/app/relay.py"]
+    environment:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      CI_WEBHOOK_TOKEN: ${CI_WEBHOOK_TOKEN:-}
+      WEBHOOK_LOG_FILE: /data/events.jsonl
+    volumes:
+      - ./webhook/relay.py:/app/relay.py:ro
+      - webhook_data:/data
+    ports:
+      - "${OBS_BIND_IP:-192.168.20.153}:8085:8080"
+    networks: [monitoring]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${OBS_BIND_IP:-192.168.20.153}:3000:3000"
+    networks: [monitoring]
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.0
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=:9100
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    networks: [monitoring]
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    # Docker 29 использует containerd snapshotter; Docker-фабрика cAdvisor
+    # не находит layerdb. Читаем контейнеры через containerd (namespace moby),
+    # поэтому Docker-фабрику отключаем.
+    command:
+      - -docker=
+      - -containerd=/run/containerd/containerd.sock
+      - -containerd-namespace=moby
+    privileged: true
+    devices: ["/dev/kmsg"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
+    networks: [monitoring]
+    restart: unless-stopped
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./blackbox:/etc/blackbox:ro
+    networks: [monitoring]
+    restart: unless-stopped
+
+networks:
+  monitoring:
+    name: auctionhub-monitoring
+
+volumes:
+  loki_data:
+  alloy_data:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:
+  webhook_data:

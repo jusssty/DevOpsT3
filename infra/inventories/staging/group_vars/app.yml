@@ -1,6 +1,13 @@
 ---
 firewall_rules: >-
   {{ firewall_base_rules + [
-       {'port': app_port, 'from': app_allowed_cidr, 'comment': 'AuctionHub HTTP API'}
+       {'port': app_port, 'from': app_allowed_cidr, 'comment': 'AuctionHub HTTP API'},
+       {'port': observability_grafana_port, 'from': app_allowed_cidr, 'comment': 'Grafana'},
+       {'port': observability_prometheus_port, 'from': app_allowed_cidr, 'comment': 'Prometheus'},
+       {'port': observability_alertmanager_port, 'from': app_allowed_cidr, 'comment': 'Alertmanager'},
+       {'port': observability_webhook_port, 'from': app_allowed_cidr, 'comment': 'Observability webhook'}
   ] }}
-verify_allowed_ports: "{{ [ssh_port, app_port] + verify_extra_allowed_ports }}"
+verify_allowed_ports: >-
+  {{ [ssh_port, app_port, observability_grafana_port, observability_prometheus_port,
+      observability_alertmanager_port, observability_webhook_port]
+     + verify_extra_allowed_ports }}

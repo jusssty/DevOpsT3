@@ -1,0 +1,90 @@
+---
+- name: Ensure hardware clock tooling is installed
+  ansible.builtin.apt:
+    name: util-linux-extra
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Check whether system time is NTP synchronized
+  ansible.builtin.command:
+    cmd: timedatectl show -p NTPSynchronized --value
+  register: observability_ntp_synchronized
+  changed_when: false
+
+# RTC на ВМ может хранить локальное время при таймзоне UTC: после загрузки
+# часы сначала уходят на +3 часа, NTP откатывает их назад, и Prometheus
+# успевает записать будущие samples. Записываем корректное UTC в RTC.
+- name: Store synchronized UTC time in hardware clock
+  ansible.builtin.command:
+    cmd: hwclock --systohc
+  when: observability_ntp_synchronized.stdout | trim == 'yes'
+  changed_when: false
+
+- name: Deploy observability stack on application node
+  when: inventory_hostname in groups['app']
+  block:
+    - name: Create observability stack directory
+      ansible.builtin.file:
+        path: "{{ observability_stack_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Copy observability configuration
+      ansible.builtin.copy:
+        src: "{{ observability_repo_dir }}/{{ item }}"
+        dest: "{{ observability_stack_dir }}/"
+        owner: root
+        group: root
+        mode: preserve
+      loop:
+        - compose.observability.yaml
+        - prometheus
+        - alertmanager
+        - blackbox
+        - grafana
+        - webhook
+
+    - name: Render observability environment file
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ observability_stack_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Start observability stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ observability_stack_dir }}"
+        files:
+          - compose.observability.yaml
+        state: present
+
+- name: Deploy node-exporter on database node
+  when: inventory_hostname in groups['db']
+  block:
+    - name: Create node-exporter directory
+      ansible.builtin.file:
+        path: "{{ observability_node_exporter_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Copy node-exporter compose file
+      ansible.builtin.copy:
+        src: "{{ observability_repo_dir }}/node-exporter/compose.yaml"
+        dest: "{{ observability_node_exporter_dir }}/compose.yaml"
+        owner: root
+        group: root
+        mode: "0640"
+
+    - name: Start node-exporter
+      community.docker.docker_compose_v2:
+        project_src: "{{ observability_node_exporter_dir }}"
+        files:
+          - compose.yaml
+        state: present

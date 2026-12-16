@@ -8,6 +8,13 @@ service_group: auctionhub
 
 ssh_port: 22
 
+# Порты центрального стека наблюдаемости (srvapp) и node-exporter (srvapp/srvbd).
+observability_grafana_port: 3000
+observability_prometheus_port: 9090
+observability_alertmanager_port: 9093
+observability_webhook_port: 8085
+observability_node_exporter_port: 9100
+
 # Образ PostgreSQL — тот же, что в compose.yaml репозитория (закреплён по digest).
 # Если pull падает с "no matching manifest for linux/arm64", возьмите digest
 # мультиархитектурного индекса: docker buildx imagetools inspect postgres:16.6-bookworm

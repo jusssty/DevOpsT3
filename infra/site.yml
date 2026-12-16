@@ -26,6 +26,13 @@
     - role: app
       tags: [app]
 
+- name: Observability
+  hosts: all
+  become: true
+  roles:
+    - role: observability
+      tags: [observability]
+
 # Автоматическая проверка результата: открытые порты и доступность приложения.
 - name: Post-deployment verification
   ansible.builtin.import_playbook: verify.yml

@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: AuctionHub
+    orgId: 1
+    folder: AuctionHub
+    type: file
+    disableDeletion: true
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
