@@ -1,4 +1,26 @@
 ---
+- name: Ensure hardware clock tooling is installed
+  ansible.builtin.apt:
+    name: util-linux-extra
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Check whether system time is NTP synchronized
+  ansible.builtin.command:
+    cmd: timedatectl show -p NTPSynchronized --value
+  register: observability_ntp_synchronized
+  changed_when: false
+
+# RTC на ВМ может хранить локальное время при таймзоне UTC: после загрузки
+# часы сначала уходят на +3 часа, NTP откатывает их назад, и Prometheus
+# успевает записать будущие samples. Записываем корректное UTC в RTC.
+- name: Store synchronized UTC time in hardware clock
+  ansible.builtin.command:
+    cmd: hwclock --systohc
+  when: observability_ntp_synchronized.stdout | trim == 'yes'
+  changed_when: false
+
 - name: Deploy observability stack on application node
   when: inventory_hostname in groups['app']
   block:

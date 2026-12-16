@@ -24,6 +24,8 @@
 
 ## Развёртывание
 
+Краткая пошаговая памятка для защиты: [DEFENSE-CHECKLIST.md](DEFENSE-CHECKLIST.md).
+
 ### Через Ansible (штатный путь и CI/CD)
 
 Роль `infra/roles/observability` копирует конфигурацию из `observability/` на узлы,
