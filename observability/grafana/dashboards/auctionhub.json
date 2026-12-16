@@ -285,7 +285,8 @@
       "targets": [
         {
           "expr": "rate(container_cpu_usage_seconds_total{name=~'.+'}[5m])",
-          "refId": "A"
+          "refId": "A",
+          "legendFormat": "{{image}}"
         }
       ],
       "fieldConfig": {
@@ -321,7 +322,8 @@
       "targets": [
         {
           "expr": "container_memory_working_set_bytes{name=~'.+'}",
-          "refId": "A"
+          "refId": "A",
+          "legendFormat": "{{image}}"
         }
       ],
       "fieldConfig": {

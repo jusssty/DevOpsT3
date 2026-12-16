@@ -10,6 +10,27 @@
 Исходники приложения не изменялись. Наблюдаемость хранится в репозитории:
 `observability/` и роль `infra/roles/observability/`.
 
+## 0.1. Где что лежит
+
+В репозитории:
+- `observability/compose.observability.yaml` — compose-стек на srvapp;
+- `observability/prometheus/prometheus.yml` — scrape-цели и Alertmanager;
+- `observability/prometheus/alerts.yml` — правила алертов;
+- `observability/alertmanager/alertmanager.yml` — доставка в webhook;
+- `observability/blackbox/blackbox.yml` — проба `/health`;
+- `observability/grafana/provisioning/` — datasource и provider дашбордов;
+- `observability/grafana/dashboards/auctionhub.json` — панели Grafana;
+- `observability/webhook/relay.py`, `notify.py` — webhook;
+- `observability/loki/loki.yml`, `observability/alloy/config.alloy` — логи (профиль `logs`);
+- `infra/roles/observability/` — Ansible-деплой.
+
+На серверах:
+- srvapp: `/opt/auctionhub-observability/` (+ `.env`), данные в Docker volumes;
+- srvbd: `/opt/auctionhub-node-exporter/compose.yaml`.
+
+Поток: node-exporter/cAdvisor/blackbox → Prometheus → правила → Alertmanager → webhook;
+Grafana запрашивает Prometheus; логи (при включённом профиле) Alloy → Loki → Grafana.
+
 ## 1. После включения виртуальных машин
 
 1. Включить VM `srvapp` и `srvbd`.
@@ -71,9 +92,9 @@ echo "$GRAFANA_PASSWORD"
 5. Диск занят (%) — заполненность корня `/`.
 6. Сеть: принятые байты/с — входящий трафик.
 7. HTTP-код healthcheck — должен быть 200.
-8. Контейнеры: CPU / память — зарезервированные панели под cAdvisor
-   (на Docker 29 с containerd snapshotter cAdvisor не отдаёт контейнерные серии,
-   панели могут быть пустыми; аппаратные панели 3–6 при этом полностью рабочие).
+8. Контейнеры: CPU / память — cAdvisor читает контейнеры Docker 29 через
+   containerd (namespace `moby`); в легенде отображается `image` контейнера
+   (`auctionhub:main`, `prometheus`, `grafana` и т.д.).
 
 ## 4. Что за вебхук
 
@@ -246,6 +267,4 @@ sudo docker compose -f compose.observability.yaml up -d prometheus
 - Структурированные логи, HTTP-метрики по routes и предметная метрика (активные аукционы)
   без изменения приложения не реализованы.
 - Loki/Alloy вынесены в профиль `logs` и по умолчанию выключены из-за ограниченного диска.
-- cAdvisor на Docker 29 с containerd snapshotter может не отдавать контейнерные серии;
-  аппаратные метрики обоих узлов и healthcheck работают.
 - Автодеплой production намеренно выключен до ручного включения.

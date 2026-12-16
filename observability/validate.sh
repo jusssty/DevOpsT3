@@ -26,6 +26,14 @@ from pathlib import Path
 dashboard = json.loads(Path("grafana/dashboards/auctionhub.json").read_text())
 assert dashboard["title"] == "AuctionHub — Observability"
 assert len(dashboard["panels"]) >= 8
+container_exprs = {
+    target["expr"]
+    for panel in dashboard["panels"]
+    if panel.get("title", "").startswith("Контейнеры")
+    for target in panel.get("targets", [])
+}
+assert any("container_cpu_usage_seconds_total" in e for e in container_exprs)
+assert any("container_memory_working_set_bytes" in e for e in container_exprs)
 
 alerts = Path("prometheus/alerts.yml").read_text()
 for name in (
@@ -57,6 +65,8 @@ for service in (
     "webhook-relay:",
 ):
     assert service in compose, f"missing service: {service}"
+assert "-containerd-namespace=moby" in compose, "cAdvisor containerd runtime is not configured"
+assert "/run/containerd/containerd.sock:/run/containerd/containerd.sock:ro" in compose
 
 relay = Path("webhook/relay.py").read_text()
 compile(relay, "webhook/relay.py", "exec")

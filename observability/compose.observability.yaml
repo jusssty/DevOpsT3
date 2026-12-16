@@ -102,6 +102,13 @@ services:
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.52.1
+    # Docker 29 использует containerd snapshotter; Docker-фабрика cAdvisor
+    # не находит layerdb. Читаем контейнеры через containerd (namespace moby),
+    # поэтому Docker-фабрику отключаем.
+    command:
+      - -docker=
+      - -containerd=/run/containerd/containerd.sock
+      - -containerd-namespace=moby
     privileged: true
     devices: ["/dev/kmsg"]
     volumes:
@@ -110,6 +117,7 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
       - /dev/disk:/dev/disk:ro
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
     networks: [monitoring]
     restart: unless-stopped
 

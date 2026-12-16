@@ -64,6 +64,17 @@ if states.get("srvapp") != "1" or states.get("srvbd") != "1":
     raise SystemExit(1)
 PY
 
+container_json="$(curl -fsS --get --data-urlencode 'query=count(container_cpu_usage_seconds_total{name=~".+"})' "$PROM/api/v1/query")"
+python3 - "$container_json" <<'PY' || fail=1
+import json, sys
+result = json.loads(sys.argv[1])["data"]["result"]
+count = int(float(result[0]["value"][1])) if result else 0
+print(f"OK   Container CPU series: {count}")
+if count < 1:
+    print("FAIL cAdvisor контейнерные метрики отсутствуют")
+    raise SystemExit(1)
+PY
+
 if [ -n "${CI_WEBHOOK_TOKEN:-}" ]; then
     if curl -fsS --max-time 5 -H "X-Webhook-Token: $CI_WEBHOOK_TOKEN" \
         -o /dev/null "$WEBHOOK/events?limit=1"; then
