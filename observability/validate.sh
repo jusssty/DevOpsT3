@@ -50,6 +50,7 @@ for name in (
 prometheus = Path("prometheus/prometheus.yml").read_text()
 assert "192.168.20.154:9100" in prometheus, "srvbd node-exporter target is missing"
 assert "http://192.168.20.153:8081/health" in prometheus, "staging health target is missing"
+assert "http://192.168.20.153:8080/health" in prometheus, "production health target is missing"
 assert "alertmanager:9093" in prometheus, "Prometheus alerting target is missing"
 
 compose = Path("compose.observability.yaml").read_text()

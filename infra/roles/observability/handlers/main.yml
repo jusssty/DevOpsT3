@@ -1,0 +1,10 @@
+---
+- name: Reload Prometheus configuration
+  ansible.builtin.uri:
+    url: "http://{{ node_ip }}:9090/-/reload"
+    method: POST
+    status_code: 200
+  register: observability_prometheus_reload
+  until: observability_prometheus_reload.status == 200
+  retries: 10
+  delay: 2

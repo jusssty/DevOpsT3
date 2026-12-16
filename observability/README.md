@@ -8,9 +8,8 @@
 | `srvbd` (`auction-db`) | `192.168.20.154` | node-exporter (host network, порт 9100, доступ только с `192.168.20.153`) |
 
 Приложение не изменяется: его доступность проверяется существующим `GET /health` через blackbox-exporter.
-Сейчас цель healthcheck — staging приложения: `http://192.168.20.153:8081/health`.
-После появления production-контейнера добавьте в `prometheus/prometheus.yml` цель
-`http://192.168.20.153:8080/health`.
+Проверяются обе среды: staging `http://192.168.20.153:8081/health` (`instance=srvapp-staging`)
+и production `http://192.168.20.153:8080/health` (`instance=srvapp-production`).
 
 ## Что собирается
 
@@ -64,7 +63,8 @@
    (namespace `moby`) и отдаёт CPU/память Docker-контейнеров; Prometheus job `cadvisor`
    ходит на `cadvisor:8080`. В Grafana две нижние панели показывают контейнеры по `image`.
 3. **Состояние приложения.** blackbox-exporter делает HTTP GET на
-   `http://192.168.20.153:8081/health`; Prometheus job `auctionhub-health` пишет
+   `http://192.168.20.153:8081/health` (staging) и `http://192.168.20.153:8080/health`
+   (production); Prometheus job `auctionhub-health` пишет
    `probe_success`, `probe_duration_seconds`, `probe_http_status_code`.
 4. **Правила и алерты.** Prometheus каждые 15s вычисляет `alerts.yml`. При переходе правила
    в firing он отправляет алерт в Alertmanager (`alertmanager:9093`), Alertmanager — в
