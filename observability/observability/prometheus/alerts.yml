@@ -1,0 +1,24 @@
+groups:
+  - name: auctionhub-availability
+    rules:
+      - alert: AuctionHubHealthcheckFailed
+        expr: probe_success{job="auctionhub-health"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "AuctionHub healthcheck недоступен"
+          description: "Проверка /health не проходит 2 минуты. Проверьте app и PostgreSQL."
+      - alert: AuctionHubSlowResponse
+        expr: probe_duration_seconds{job="auctionhub-health"} > 2
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "AuctionHub отвечает медленно"
+          description: "Время ответа /health превышает 2 секунды 5 минут."
+      - alert: HostMemoryPressure
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.90
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Использование RAM хоста выше 90%"
+          description: "Проверьте процессы и контейнеры на узле."
