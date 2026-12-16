@@ -183,9 +183,12 @@ jobs:
     needs:
       - deploy-staging
 
+    # Автодеплой production выключен по умолчанию: включите переменной репозитория
+    # ENABLE_PRODUCTION_DEPLOY=true или запустите workflow вручную (workflow_dispatch).
     if: >-
       github.event_name != 'pull_request' &&
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.ENABLE_PRODUCTION_DEPLOY == 'true')
 
     runs-on:
       - self-hosted
@@ -307,7 +310,7 @@ jobs:
         env:
           WEBHOOK_URL: ${{ vars.CI_WEBHOOK_URL || 'http://192.168.20.153:8085/ci' }}
           WEBHOOK_TOKEN: ${{ secrets.CI_WEBHOOK_TOKEN }}
-          DEPLOY_STATUS: ${{ (needs.deploy-staging.result == 'success' && needs.deploy-production.result == 'success') && 'success' || 'failure' }}
+          DEPLOY_STATUS: ${{ (needs.deploy-staging.result == 'success' && (needs.deploy-production.result == 'success' || needs.deploy-production.result == 'skipped')) && 'success' || 'failure' }}
           DEPLOY_STAGING: ${{ needs.deploy-staging.result }}
           DEPLOY_PRODUCTION: ${{ needs.deploy-production.result }}
         run: |

@@ -23,6 +23,10 @@ Job добавлен в `needs` job `publish`: образ не публикуе�
 
 - Триггеры расширены путями `observability/**`.
 - `site.yml` содержит роль `observability`, которая деплоит стек на `srvapp` и node-exporter на `srvbd`.
+- `deploy-production` по умолчанию не запускается автоматически: для автодеплоя
+  задайте переменную репозитория `ENABLE_PRODUCTION_DEPLOY=true`, либо запустите
+  workflow вручную (`workflow_dispatch`). Это защищает production от случайного
+  деплоя при изменении конфигурации мониторинга.
 - После `deploy-staging` и `deploy-production` job `notify-webhook` отправляет в
   `POST http://192.168.20.153:8085/ci` (или в `vars.CI_WEBHOOK_URL`) JSON:
 
