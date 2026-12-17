@@ -29,7 +29,7 @@ static void loadDotEnv(const QString& path) {
         return;
     }
 
-    QTextStream in(&file);
+    QTextStream       in(&file);
     while (!in.atEnd()) {
         QString line = in.readLine().trimmed();
         if (line.isEmpty() || line.startsWith('#')) {
